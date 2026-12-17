@@ -59,16 +59,16 @@ export const DEFAULT_PERMISSIONS = {
 
 export const DEFAULT_SETTINGS = {
   pharmacy: {
-    name: 'PharmaCare',
-    address: '',
-    city: '',
-    state: '',
-    pincode: '',
-    phone: '',
-    email: '',
-    gstin: '',
-    drugLicence: '',
-    pharmacistInCharge: '',
+    name: 'PharmaCare Medicals',
+    address: '14, MG Road, Near City Hospital',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    pincode: '560001',
+    phone: '+91 80 4123 5678',
+    email: 'billing@pharmacare.in',
+    gstin: '29ABCDE1234F1Z5',
+    drugLicence: 'KA-BLR-20B-104522 / 21B-104523',
+    pharmacistInCharge: 'Dr. Meera Iyer, B.Pharm',
   },
   tax: {
     inclusivePricing: true,
