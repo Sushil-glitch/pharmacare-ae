@@ -3,8 +3,11 @@ import { Bell, LogOut, Menu, Plus, Settings, User } from 'lucide-react';
 import { ALL_NAV } from '@/routes/nav';
 import { useAuth } from '@/store/auth';
 import { useUI } from '@/store/ui';
+import { toast } from '@/store/ui';
 import { useNotifications, usePermissions } from '@/hooks';
 import { authService } from '@/services/auth.service';
+import { errorMessage } from '@/services/client';
+import { TEST_ACCOUNTS } from '@/mocks/users';
 import { Badge, Button, MenuItem, Popover } from '@/components/ui';
 import { RoleBadge } from '@/components/common/status';
 import { cn } from '@/utils/cn';
@@ -108,6 +111,36 @@ export function Header() {
             </div>
             {can('settings') && <MenuItem icon={<Settings className="h-4 w-4" />} onClick={() => { close(); nav('/settings'); }}>Settings</MenuItem>}
             {can('staff') && <MenuItem icon={<User className="h-4 w-4" />} onClick={() => { close(); nav('/staff'); }}>Staff & roles</MenuItem>}
+            <div className="my-1 border-t border-line px-3 py-1.5">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Switch role (testing)</div>
+              <div className="grid grid-cols-3 gap-1">
+                {TEST_ACCOUNTS.map((a) => (
+                  <button
+                    key={a.role}
+                    type="button"
+                    disabled={user.role === a.role}
+                    onClick={async () => {
+                      close();
+                      try {
+                        await authService.login(a.email, a.password);
+                        toast.success(`Switched to ${a.label}`);
+                        nav('/app', { replace: true });
+                      } catch (e) {
+                        toast.error('Switch failed', errorMessage(e));
+                      }
+                    }}
+                    className={cn(
+                      'rounded border px-1.5 py-1 text-[11px] font-medium transition-colors',
+                      user.role === a.role
+                        ? 'border-primary bg-primary-50 text-primary-800 cursor-default'
+                        : 'border-line bg-white text-slate-600 hover:border-slate-300',
+                    )}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <MenuItem danger icon={<LogOut className="h-4 w-4 text-red-500" />} onClick={async () => { close(); await authService.logout(); nav('/login'); }}>
               Sign out
             </MenuItem>
