@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Menu, Plus, Settings, User } from 'lucide-react';
 import { ALL_NAV } from '@/routes/nav';
 import { useAuth } from '@/store/auth';
@@ -30,7 +30,7 @@ export function Header() {
         <Menu className="h-5 w-5" />
       </button>
       <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
-        <span className="hidden text-slate-400 sm:inline">PharmaCare</span>
+        <Link to="/" className="hidden text-slate-400 transition-colors hover:text-ink sm:inline">PharmaCare</Link>
         <span className="hidden text-slate-300 sm:inline">/</span>
         <span className="truncate font-medium text-ink">{current?.label ?? 'Page'}</span>
       </div>

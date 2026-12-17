@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronsLeft, X } from 'lucide-react';
 import { NAV } from '@/routes/nav';
@@ -74,7 +74,9 @@ export function Sidebar() {
     <>
       <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-white transition-[width] duration-200 lg:flex', collapsed ? 'w-[60px]' : 'w-[232px]')}>
         <div className={cn('flex h-14 items-center border-b border-line', collapsed ? 'justify-center px-2' : 'px-4')}>
-          <Brand collapsed={collapsed} />
+          <Link to="/" className="min-w-0 rounded-md focus-visible:outline-primary" aria-label="PharmaCare home">
+            <Brand collapsed={collapsed} />
+          </Link>
         </div>
         <NavList collapsed={collapsed} />
         <button onClick={toggle} className="flex h-10 items-center gap-2 border-t border-line px-4 text-xs text-slate-500 hover:bg-slate-50 hover:text-ink" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
@@ -88,7 +90,9 @@ export function Sidebar() {
             <motion.div className="absolute inset-0 bg-slate-900/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobile(false)} />
             <motion.aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-white shadow-xl" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ duration: 0.22 }}>
               <div className="flex h-14 items-center justify-between border-b border-line px-4">
-                <Brand />
+                <Link to="/" onClick={() => setMobile(false)} className="min-w-0 rounded-md focus-visible:outline-primary" aria-label="PharmaCare home">
+                  <Brand />
+                </Link>
                 <button onClick={() => setMobile(false)} aria-label="Close menu" className="rounded p-1 text-slate-400 hover:bg-slate-100">
                   <X className="h-4 w-4" />
                 </button>
