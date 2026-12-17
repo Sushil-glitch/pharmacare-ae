@@ -13,11 +13,13 @@
     "@hookform/resolvers": "^7.0.22",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.18.8",
     "recharts": "^3.11.3",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

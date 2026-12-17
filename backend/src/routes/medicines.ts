@@ -114,6 +114,61 @@ router.post(
   }),
 );
 
+router.post(
+  '/bulk',
+  requirePerm('medicines'),
+  asyncHandler(async (req, res) => {
+    const { items } = z
+      .object({
+        items: z.array(medicineSchema).min(1, 'Provide at least one medicine').max(1000, 'Maximum 1000 medicines per import'),
+      })
+      .parse(req.body);
+
+    const existing = await prisma.medicine.findMany({
+      select: { name: true, barcode: true },
+    });
+    const seenNames = new Set(existing.map((m) => m.name.toLowerCase()));
+    const seenBarcodes = new Set(existing.map((m) => m.barcode));
+
+    const toCreate: Array<z.infer<typeof medicineSchema> & { rack: string | null }> = [];
+    const skipped: { index: number; name: string; reason: string }[] = [];
+
+    items.forEach((it, idx) => {
+      const nameKey = it.name.toLowerCase();
+      if (seenNames.has(nameKey)) {
+        skipped.push({ index: idx, name: it.name, reason: 'Duplicate medicine name' });
+        return;
+      }
+      if (seenBarcodes.has(it.barcode)) {
+        skipped.push({ index: idx, name: it.name, reason: 'Duplicate barcode' });
+        return;
+      }
+      seenNames.add(nameKey);
+      seenBarcodes.add(it.barcode);
+      toCreate.push({ ...it, rack: it.rack || null });
+    });
+
+    if (toCreate.length > 0) {
+      await prisma.$transaction(async (tx) => {
+        await tx.medicine.createMany({ data: toCreate, skipDuplicates: true });
+        await writeAudit(
+          tx,
+          req.user!,
+          'create',
+          'Medicine',
+          `Bulk imported ${toCreate.length} medicine(s)${skipped.length ? ` (${skipped.length} skipped)` : ''}`,
+        );
+      });
+    }
+
+    res.status(201).json({
+      imported: toCreate.length,
+      skipped: skipped.length,
+      errors: skipped,
+    });
+  }),
+);
+
 router.put(
   '/:id',
   requirePerm('medicines'),

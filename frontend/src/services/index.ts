@@ -35,6 +35,13 @@ export const medicineService = {
         ? http<Medicine>(`/api/medicines/${m.id}`, { method: 'PUT', body: JSON.stringify(m) })
         : http<Medicine>('/api/medicines', { method: 'POST', body: JSON.stringify(m) }),
     ),
+  bulkImport: (items: Array<Omit<Medicine, 'id' | 'createdAt'>>) =>
+    sync(() =>
+      http<{ imported: number; skipped: number; errors: { index: number; name: string; reason: string }[] }>(
+        '/api/medicines/bulk',
+        { method: 'POST', body: JSON.stringify({ items }) },
+      ),
+    ),
   remove: (id: string) => sync(() => http<{ ok: boolean }>(`/api/medicines/${id}`, { method: 'DELETE' })),
 };
 

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Download, Pencil, Pill, Plus, Trash2 } from 'lucide-react';
+import { Download, Pencil, Pill, Plus, Trash2, Upload } from 'lucide-react';
+import { BulkImportModal } from '@/features/medicines/BulkImportModal';
 import type { Medicine } from '@/types';
 import { useDb } from '@/store/db';
 import { usePageLoad } from '@/hooks';
@@ -116,6 +117,7 @@ export default function Medicines() {
   const [status, setStatus] = useState('active');
   const [edit, setEdit] = useState<Medicine | null>(null);
   const [open, setOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -164,6 +166,7 @@ export default function Medicines() {
         description={`${medicines.length} products in catalogue · ${medicines.filter((m) => m.schedule !== 'OTC').length} prescription-only`}
         actions={
           <>
+            <Button icon={<Upload className="h-3.5 w-3.5" />} onClick={() => setBulkOpen(true)}>Bulk import</Button>
             <Button icon={<Download className="h-3.5 w-3.5" />} onClick={() => downloadCSV('medicines', rows.map(({ m, stock }) => ({ Name: m.name, Generic: m.genericName, Manufacturer: m.manufacturer, Category: m.category, Form: m.form, HSN: m.hsn, Barcode: m.barcode, MRP: m.mrp, GST: m.gstRate, UnitsPerStrip: m.unitsPerStrip, StripsPerBox: m.stripsPerBox, Schedule: m.schedule, StockUnits: stock, Active: m.active })))}>Export</Button>
             <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => { setEdit(null); setOpen(true); }}>Add medicine</Button>
           </>
@@ -179,6 +182,7 @@ export default function Medicines() {
         <DataTable columns={cols} rows={rows} rowKey={(r) => r.m.id} loading={loading} onRowClick={(r) => { setEdit(r.m); setOpen(true); }} empty={{ title: 'No medicines found', icon: <Pill className="h-5 w-5" />, action: <Button variant="primary" onClick={() => { setEdit(null); setOpen(true); }}>Add medicine</Button> }} />
       </Panel>
       <MedicineForm open={open} onClose={() => setOpen(false)} med={edit} />
+      <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} />
     </div>
   );
 }
