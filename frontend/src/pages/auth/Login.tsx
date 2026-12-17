@@ -7,9 +7,7 @@ import { Building2, Eye, EyeOff, Lock, Mail, Phone, User } from 'lucide-react';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { authService } from '@/services/auth.service';
 import { errorMessage } from '@/services/client';
-import { TEST_ACCOUNTS } from '@/mocks/users';
 import { toast } from '@/store/ui';
-import { cn } from '@/utils/cn';
 import { AuthShell } from './AuthShell';
 
 const loginSchema = z.object({
@@ -45,7 +43,6 @@ export default function Login() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
-  const selectedEmail = loginForm.watch('email');
 
   const setupForm = useForm<SetupForm>({
     resolver: zodResolver(setupSchema),
@@ -121,41 +118,6 @@ export default function Login() {
     <AuthShell
       title="Sign in"
       subtitle="Use your staff account to access the pharmacy console."
-      footer={
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white/70 p-3">
-          <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Quick role switch (testing)
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {TEST_ACCOUNTS.map((a) => (
-              <button
-                key={a.role}
-                type="button"
-                onClick={() => {
-                  loginForm.setValue('email', a.email, { shouldValidate: true });
-                  loginForm.setValue('password', a.password, { shouldValidate: true });
-                }}
-                className={cn(
-                  'h-8 rounded-md border text-xs font-medium transition-colors',
-                  selectedEmail === a.email
-                    ? 'border-primary bg-primary-50 text-primary-800'
-                    : 'border-line bg-white text-slate-600 hover:border-slate-300',
-                )}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 space-y-0.5 text-[11px] text-slate-500">
-            {TEST_ACCOUNTS.map((a) => (
-              <div key={a.role} className="flex items-center justify-between font-mono">
-                <span>{a.email}</span>
-                <span className="text-slate-700">{a.password}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      }
     >
       <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-3.5" noValidate>
         {error && <Alert tone="danger">{error}</Alert>}
