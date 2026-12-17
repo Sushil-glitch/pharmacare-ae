@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { CookieOptions, NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
 import { env } from '../config/env.js';
@@ -39,7 +39,7 @@ export function setAuthCookie(res: Response, token: string) {
     partitioned: env.isProd,
     path: '/',
     maxAge: 8 * 60 * 60 * 1000,
-  } as Parameters<Response['cookie']>[2]);
+  } as CookieOptions);
 }
 
 export function clearAuthCookie(res: Response) {
@@ -49,7 +49,7 @@ export function clearAuthCookie(res: Response) {
     sameSite: env.isProd ? 'none' : 'lax',
     partitioned: env.isProd,
     path: '/',
-  } as Parameters<Response['clearCookie']>[1]);
+  } as CookieOptions);
 }
 
 export async function getEffectivePermissions(role: Role): Promise<Set<string>> {
