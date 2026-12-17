@@ -6,7 +6,7 @@ import { logger } from '../config/logger.js';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePerm } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
-import { ensureSettings } from '../utils/defaults.js';
+import { ALL_PERMISSION_KEYS, ensureSettings } from '../utils/defaults.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../utils/errors.js';
 import { serialize, today } from '../utils/format.js';
 import { sendMail } from '../utils/mailer.js';
@@ -201,7 +201,9 @@ router.put(
   asyncHandler(async (req, res) => {
     const role = z.nativeEnum(Role).parse(req.params.role);
     if (role === 'admin') throw badRequest('Admin permissions cannot be changed');
-    const { permissions } = z.object({ permissions: z.array(z.string()) }).parse(req.body);
+    const { permissions } = z
+      .object({ permissions: z.array(z.enum(ALL_PERMISSION_KEYS)) })
+      .parse(req.body);
 
     await prisma.$transaction(async (tx) => {
       const current = await ensureSettings(tx);

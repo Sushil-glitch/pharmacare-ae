@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { BatchStatus, MovementType, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePerm } from '../middleware/auth.js';
+import { requireAnyPerm, requireAuth, requirePerm } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
 import { asyncHandler, badRequest, notFound } from '../utils/errors.js';
 import { serialize } from '../utils/format.js';
@@ -14,7 +14,7 @@ router.use(requireAuth);
 
 router.get(
   '/batches',
-  requirePerm('inventory'),
+  requireAnyPerm('inventory', 'pos', 'expiry', 'reports'),
   asyncHandler(async (req, res) => {
     const q = listQuerySchema
       .extend({
@@ -52,7 +52,7 @@ router.get(
 
 router.get(
   '/movements',
-  requirePerm('inventory'),
+  requireAnyPerm('inventory', 'expiry', 'reports'),
   asyncHandler(async (req, res) => {
     const q = listQuerySchema
       .extend({

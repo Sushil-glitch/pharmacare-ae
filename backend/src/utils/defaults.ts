@@ -1,28 +1,32 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
+export const ALL_PERMISSION_KEYS = [
+  'dashboard',
+  'notifications',
+  'pos',
+  'billing.history',
+  'customers',
+  'returns',
+  'returns.approve',
+  'prescriptions',
+  'prescriptions.verify',
+  'medicines',
+  'inventory',
+  'inventory.adjust',
+  'expiry',
+  'purchases',
+  'suppliers',
+  'expenses',
+  'reports',
+  'staff',
+  'audit',
+  'settings',
+] as const;
+
+export type Permission = (typeof ALL_PERMISSION_KEYS)[number];
+
 export const DEFAULT_PERMISSIONS = {
-  admin: [
-    'dashboard',
-    'notifications',
-    'pos',
-    'billing.history',
-    'customers',
-    'returns',
-    'returns.approve',
-    'prescriptions',
-    'prescriptions.verify',
-    'medicines',
-    'inventory',
-    'inventory.adjust',
-    'expiry',
-    'purchases',
-    'suppliers',
-    'expenses',
-    'reports',
-    'staff',
-    'audit',
-    'settings',
-  ],
+  admin: [...ALL_PERMISSION_KEYS],
   pharmacist: [
     'dashboard',
     'notifications',

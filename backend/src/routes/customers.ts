@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { PaymentMode, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePerm } from '../middleware/auth.js';
+import { requireAnyPerm, requireAuth, requirePerm } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../utils/errors.js';
 import { money, round2, serialize, toNum } from '../utils/format.js';
@@ -21,7 +21,7 @@ const customerSchema = z.object({
 
 router.get(
   '/',
-  requirePerm('customers'),
+  requireAnyPerm('customers', 'pos'),
   asyncHandler(async (req, res) => {
     const q = listQuerySchema.parse(req.query);
     const where: Prisma.CustomerWhereInput = {};

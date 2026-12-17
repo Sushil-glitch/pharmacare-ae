@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { PaymentMode, SaleStatus, SaleUnit, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePerm } from '../middleware/auth.js';
+import { requireAnyPerm, requireAuth, requirePerm } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
 import { ensureCounter, ensureSettings } from '../utils/defaults.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../utils/errors.js';
@@ -49,7 +49,7 @@ const checkoutSchema = z.object({
 
 router.get(
   '/',
-  requirePerm('billing.history'),
+  requireAnyPerm('billing.history', 'returns', 'reports'),
   asyncHandler(async (req, res) => {
     const q = listQuerySchema
       .extend({

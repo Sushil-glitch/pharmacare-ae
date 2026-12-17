@@ -48,6 +48,14 @@ export function createApp() {
   app.use(cookieParser());
   app.use(pinoHttp({ logger }));
 
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: env.NODE_ENV === 'test' ? 5000 : 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many requests. Please slow down and try again.', code: 'RATE_LIMITED' },
+  });
+
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: env.NODE_ENV === 'test' ? 1000 : 30,
@@ -60,6 +68,8 @@ export function createApp() {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ ok: true, env: env.NODE_ENV, timestamp: new Date().toISOString() });
   });
+
+  app.use('/api', apiLimiter);
 
   app.use('/api/auth', authLimiter, authRoutes);
   app.use('/api/bootstrap', bootstrapRoutes);

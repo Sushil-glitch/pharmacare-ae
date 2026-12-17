@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { DosageForm, Schedule, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePerm } from '../middleware/auth.js';
+import { requireAnyPerm, requireAuth, requirePerm } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
 import { asyncHandler, conflict, notFound } from '../utils/errors.js';
 import { serialize } from '../utils/format.js';
@@ -31,7 +31,7 @@ const medicineSchema = z.object({
 
 router.get(
   '/',
-  requirePerm('medicines'),
+  requireAnyPerm('medicines', 'inventory', 'pos', 'purchases'),
   asyncHandler(async (req, res) => {
     const q = listQuerySchema
       .extend({
@@ -73,7 +73,7 @@ router.get(
 
 router.get(
   '/:id',
-  requirePerm('medicines'),
+  requireAnyPerm('medicines', 'inventory', 'pos', 'purchases'),
   asyncHandler(async (req, res) => {
     const med = await prisma.medicine.findUnique({ where: { id: String(req.params.id) } });
     if (!med) throw notFound('Medicine not found');

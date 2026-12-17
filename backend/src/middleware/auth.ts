@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
-import { ensureSettings } from '../utils/defaults.js';
+import { ensureSettings, type Permission } from '../utils/defaults.js';
 import { forbidden, unauthorized } from '../utils/errors.js';
 
 export const AUTH_COOKIE = 'pharmacare_token';
@@ -50,14 +50,23 @@ export function clearAuthCookie(res: Response) {
   });
 }
 
+export async function getEffectivePermissions(role: Role): Promise<Set<string>> {
+  const settings = await ensureSettings(prisma);
+  if (role === 'admin') {
+    return new Set((settings.permissions as Record<string, string[]>).admin ?? []);
+  }
+  const perms = (settings.permissions as Record<string, string[]>)[role] ?? [];
+  return new Set(perms);
+}
+
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   try {
     const token = req.cookies?.[AUTH_COOKIE];
     if (!token || typeof token !== 'string') {
       return next(unauthorized('Authentication required'));
     }
-    const payload = jwt.verify(token, env.JWT_SECRET) as { sub?: string };
-    if (!payload.sub) {
+    const payload = jwt.verify(token, env.JWT_SECRET) as { sub?: string; purpose?: string };
+    if (!payload.sub || payload.purpose === 'password_reset') {
       return next(unauthorized('Invalid session'));
     }
     const staff = await prisma.staff.findUnique({
@@ -79,14 +88,39 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
 }
 
-export function requirePerm(perm: string) {
+export function requireRole(...roles: Role[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) return next(unauthorized());
+    if (!roles.includes(req.user.role)) {
+      return next(forbidden('Your role is not authorized for this action'));
+    }
+    next();
+  };
+}
+
+export function requirePerm(perm: Permission) {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {
       if (!req.user) return next(unauthorized());
       if (req.user.role === 'admin') return next();
-      const settings = await ensureSettings(prisma);
-      const perms = (settings.permissions as Record<string, string[]>)[req.user.role] ?? [];
-      if (!perms.includes(perm)) {
+      const perms = await getEffectivePermissions(req.user.role);
+      if (!perms.has(perm)) {
+        return next(forbidden('You do not have permission to perform this action'));
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function requireAnyPerm(...allowedPerms: Permission[]) {
+  return async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) return next(unauthorized());
+      if (req.user.role === 'admin') return next();
+      const perms = await getEffectivePermissions(req.user.role);
+      if (!allowedPerms.some((p) => perms.has(p))) {
         return next(forbidden('You do not have permission to perform this action'));
       }
       next();

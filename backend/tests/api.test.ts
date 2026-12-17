@@ -12,6 +12,7 @@ const testBarcode = `TEST-BC-${suffix}`;
 const testMedName = `TestMed-${suffix}`;
 
 let createdStaffId = '';
+let createdCashierId = '';
 let createdMedId = '';
 let createdSupplierId = '';
 let createdPurchaseId = '';
@@ -44,6 +45,9 @@ afterAll(async () => {
   if (createdStaffId) {
     await prisma.auditLog.deleteMany({ where: { entityId: createdStaffId } });
     await prisma.staff.deleteMany({ where: { id: createdStaffId } });
+  }
+  if (createdCashierId) {
+    await prisma.staff.deleteMany({ where: { id: createdCashierId } });
   }
   await prisma.$disconnect();
 });
@@ -194,5 +198,44 @@ describe('PharmaCare API integration', () => {
 
     const batchesAfter = await agent.get(`/api/inventory/batches?medicineId=${createdMedId}`);
     expect(batchesAfter.body.data[0].quantity).toBe(30);
+  });
+
+  it('enforces strict RBAC for cashier role across routes and bootstrap', async () => {
+    const cashierAgent = request.agent(app);
+    const bcrypt = await import('bcrypt');
+    const hash = await bcrypt.default.hash('CashierTest@123', 10);
+    const cashier = await prisma.staff.create({
+      data: {
+        name: 'Test Cashier',
+        email: `test-cashier-${suffix}@pharmacare.test`,
+        phone: '9999999998',
+        role: 'cashier',
+        passwordHash: hash,
+        active: true,
+        joinedOn: '2026-01-01',
+      },
+    });
+    createdCashierId = cashier.id;
+
+    const loginRes = await cashierAgent.post('/api/auth/login').send({
+      email: cashier.email,
+      password: 'CashierTest@123',
+    });
+    expect(loginRes.status).toBe(200);
+
+    expect((await cashierAgent.get('/api/staff')).status).toBe(403);
+    expect((await cashierAgent.get('/api/audit')).status).toBe(403);
+    expect((await cashierAgent.get('/api/expenses')).status).toBe(403);
+    expect((await cashierAgent.put('/api/settings').send({ section: 'Tax', patch: {} })).status).toBe(403);
+    expect((await cashierAgent.post('/api/medicines').send({ name: 'X' })).status).toBe(403);
+    expect((await cashierAgent.post('/api/inventory/adjustments').send({ batchId: 'b1', delta: 1, reason: 'x' })).status).toBe(403);
+
+    const boot = await cashierAgent.get('/api/bootstrap');
+    expect(boot.status).toBe(200);
+    expect(boot.body.staff).toEqual([]);
+    expect(boot.body.auditLogs).toEqual([]);
+    expect(boot.body.expenses).toEqual([]);
+    expect(boot.body.purchases).toEqual([]);
+    expect(boot.body.suppliers).toEqual([]);
   });
 });
