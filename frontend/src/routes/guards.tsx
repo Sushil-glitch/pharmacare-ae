@@ -30,6 +30,6 @@ export function HomeRedirect() {
 
 export function GuestOnly({ children }: { children: ReactNode }) {
   const user = useAuth((s) => s.user);
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/app" replace />;
   return <>{children}</>;
 }

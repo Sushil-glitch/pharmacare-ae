@@ -4,6 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { GuestOnly, HomeRedirect, RequireAuth, RequirePerm } from './guards';
 import type { Permission } from '@/types';
 
+const Home = lazy(() => import('@/pages/Home'));
 const Login = lazy(() => import('@/pages/auth/Login'));
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
@@ -34,6 +35,8 @@ const guest = (el: ReactNode) => (
 );
 
 export const router = createBrowserRouter([
+  { path: '/', element: <Suspense fallback={null}><Home /></Suspense> },
+  { path: '/app', element: <RequireAuth><HomeRedirect /></RequireAuth> },
   { path: '/login', element: guest(<Login />) },
   { path: '/forgot-password', element: guest(<ForgotPassword />) },
   {
@@ -44,7 +47,6 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <HomeRedirect /> },
       { path: 'dashboard', element: guard('dashboard', <Dashboard />) },
       { path: 'pos', element: guard('pos', <Pos />) },
       { path: 'billing', element: guard('billing.history', <Billing />) },

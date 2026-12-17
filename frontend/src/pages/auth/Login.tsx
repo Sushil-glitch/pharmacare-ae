@@ -55,7 +55,7 @@ export default function Login() {
       const u = await authService.login(v.email, v.password);
       toast.success(`Welcome back, ${u.name.split(' ')[0] === 'Dr.' ? u.name : u.name.split(' ')[0]}`);
       const from = (loc.state as { from?: string } | null)?.from;
-      nav(from && from !== '/login' ? from : '/', { replace: true });
+      nav(from && from !== '/login' ? from : '/app', { replace: true });
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -66,7 +66,7 @@ export default function Login() {
     try {
       const u = await authService.setup(v);
       toast.success('Admin account created', `Welcome, ${u.name}`);
-      nav('/', { replace: true });
+      nav('/app', { replace: true });
     } catch (e) {
       setError(errorMessage(e));
     }
