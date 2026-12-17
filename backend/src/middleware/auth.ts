@@ -36,9 +36,10 @@ export function setAuthCookie(res: Response, token: string) {
     httpOnly: true,
     secure: env.isProd,
     sameSite: env.isProd ? 'none' : 'lax',
+    partitioned: env.isProd,
     path: '/',
     maxAge: 8 * 60 * 60 * 1000,
-  });
+  } as Parameters<Response['cookie']>[2]);
 }
 
 export function clearAuthCookie(res: Response) {
@@ -46,8 +47,9 @@ export function clearAuthCookie(res: Response) {
     httpOnly: true,
     secure: env.isProd,
     sameSite: env.isProd ? 'none' : 'lax',
+    partitioned: env.isProd,
     path: '/',
-  });
+  } as Parameters<Response['clearCookie']>[1]);
 }
 
 export async function getEffectivePermissions(role: Role): Promise<Set<string>> {
