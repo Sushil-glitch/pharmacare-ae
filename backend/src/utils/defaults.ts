@@ -1,0 +1,123 @@
+import type { Prisma, PrismaClient } from '@prisma/client';
+
+export const DEFAULT_PERMISSIONS = {
+  admin: [
+    'dashboard',
+    'notifications',
+    'pos',
+    'billing.history',
+    'customers',
+    'returns',
+    'returns.approve',
+    'prescriptions',
+    'prescriptions.verify',
+    'medicines',
+    'inventory',
+    'inventory.adjust',
+    'expiry',
+    'purchases',
+    'suppliers',
+    'expenses',
+    'reports',
+    'staff',
+    'audit',
+    'settings',
+  ],
+  pharmacist: [
+    'dashboard',
+    'notifications',
+    'pos',
+    'billing.history',
+    'customers',
+    'returns',
+    'returns.approve',
+    'prescriptions',
+    'prescriptions.verify',
+    'medicines',
+    'inventory',
+    'inventory.adjust',
+    'expiry',
+    'purchases',
+    'suppliers',
+    'reports',
+  ],
+  cashier: [
+    'dashboard',
+    'notifications',
+    'pos',
+    'billing.history',
+    'customers',
+    'returns',
+    'prescriptions',
+    'inventory',
+  ],
+};
+
+export const DEFAULT_SETTINGS = {
+  pharmacy: {
+    name: 'PharmaCare',
+    address: '',
+    city: '',
+    state: '',
+    pincode: '',
+    phone: '',
+    email: '',
+    gstin: '',
+    drugLicence: '',
+    pharmacistInCharge: '',
+  },
+  tax: {
+    inclusivePricing: true,
+    defaultGstRate: 12,
+  },
+  invoice: {
+    prefix: 'PC/25-26/',
+    nextNumber: 1,
+    defaultFormat: 'a4',
+    footerNote: 'Medicines once sold can be returned within 7 days with bill. Keep out of reach of children.',
+    showHsn: true,
+    showBatch: true,
+  },
+  inventory: {
+    blockSaleWithinDays: 7,
+    allowLooseTablets: true,
+  },
+  notifications: {
+    lowStock: true,
+    expiry: true,
+    payments: true,
+    expiryWindowDays: 90,
+  },
+  expenseCategories: [
+    'Rent',
+    'Electricity',
+    'Salaries',
+    'Internet & Phone',
+    'Maintenance',
+    'Transport',
+    'Packaging',
+    'Miscellaneous',
+  ],
+  permissions: DEFAULT_PERMISSIONS,
+};
+
+type DbClient = PrismaClient | Prisma.TransactionClient;
+
+export async function ensureSettings(db: DbClient) {
+  return db.settings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      ...DEFAULT_SETTINGS,
+    },
+  });
+}
+
+export async function ensureCounter(db: DbClient) {
+  return db.counter.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, sale: 0, rx: 0, ret: 0, sret: 0 },
+  });
+}
