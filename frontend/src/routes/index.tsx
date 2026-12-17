@@ -1,8 +1,36 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Link, useRouteError } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { GuestOnly, HomeRedirect, RequireAuth, RequirePerm } from './guards';
 import type { Permission } from '@/types';
+
+function RouteError() {
+  const err = useRouteError();
+  const message = err instanceof Error ? err.message : 'Something went wrong while loading this page.';
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-center text-ink">
+      <div className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-sm">
+        <h1 className="text-base font-semibold">Unable to load page</h1>
+        <p className="mt-1.5 text-xs text-slate-500">{message}</p>
+        <div className="mt-4 flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary-800"
+          >
+            Reload page
+          </button>
+          <Link
+            to="/"
+            className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-xs font-medium text-ink hover:bg-slate-50"
+          >
+            Back to home
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** Reloads once when a stale lazy-loaded chunk 404s after a new deployment. */
 function lazyRetry<T extends { default: ComponentType<unknown> }>(factory: () => Promise<T>) {
@@ -55,12 +83,13 @@ const guest = (el: ReactNode) => (
 );
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Suspense fallback={null}><Home /></Suspense> },
-  { path: '/app', element: <RequireAuth><HomeRedirect /></RequireAuth> },
-  { path: '/login', element: guest(<Login />) },
-  { path: '/forgot-password', element: guest(<ForgotPassword />) },
+  { path: '/', element: <Suspense fallback={null}><Home /></Suspense>, errorElement: <RouteError /> },
+  { path: '/app', element: <RequireAuth><HomeRedirect /></RequireAuth>, errorElement: <RouteError /> },
+  { path: '/login', element: guest(<Login />), errorElement: <RouteError /> },
+  { path: '/forgot-password', element: guest(<ForgotPassword />), errorElement: <RouteError /> },
   {
     path: '/',
+    errorElement: <RouteError />,
     element: (
       <RequireAuth>
         <AppLayout />

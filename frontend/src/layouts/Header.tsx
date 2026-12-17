@@ -8,7 +8,7 @@ import { useNotifications, usePermissions } from '@/hooks';
 import { authService } from '@/services/auth.service';
 import { errorMessage } from '@/services/client';
 import { TEST_ACCOUNTS } from '@/mocks/users';
-import { Badge, Button, MenuItem, Popover } from '@/components/ui';
+import { Button, MenuItem, Popover } from '@/components/ui';
 import { RoleBadge } from '@/components/common/status';
 import { cn } from '@/utils/cn';
 import { useDb } from '@/store/db';
@@ -34,7 +34,6 @@ export function Header() {
         <span className="hidden text-slate-300 sm:inline">/</span>
         <span className="truncate font-medium text-ink">{current?.label ?? 'Page'}</span>
       </div>
-      <span className="hidden md:block"><Badge tone="warning">Demo · mock data</Badge></span>
       {can('pos') && !loc.pathname.startsWith('/pos') && (
         <span className="hidden sm:block">
           <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => nav('/pos')}>

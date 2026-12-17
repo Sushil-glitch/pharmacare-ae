@@ -166,7 +166,7 @@ export default function Home() {
                     <span className="truncate">Search medicine, generic, or scan barcode…</span>
                   </div>
 
-                  <div className="overflow-hidden rounded-md border border-line">
+                  <div className="overflow-x-auto rounded-md border border-line">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 text-[11px] font-medium text-slate-500">
                         <tr>
