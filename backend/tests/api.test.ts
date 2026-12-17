@@ -14,10 +14,12 @@ const testMedName = `TestMed-${suffix}`;
 let createdStaffId = '';
 let createdCashierId = '';
 let createdMedId = '';
+let createdBulkMedId = '';
 let createdSupplierId = '';
 let createdPurchaseId = '';
 let createdBatchId = '';
 let createdSaleId = '';
+let createdReturnId = '';
 
 const futureDate = (days: number) => {
   const d = new Date(Date.now() + days * 86_400_000);
@@ -25,8 +27,16 @@ const futureDate = (days: number) => {
 };
 
 afterAll(async () => {
+  if (createdReturnId) {
+    await prisma.saleReturn.deleteMany({ where: { id: createdReturnId } });
+  }
   if (createdSaleId) {
     await prisma.sale.deleteMany({ where: { id: createdSaleId } });
+  }
+  if (createdBulkMedId) {
+    await prisma.stockMovement.deleteMany({ where: { medicineId: createdBulkMedId } });
+    await prisma.batch.deleteMany({ where: { medicineId: createdBulkMedId } });
+    await prisma.medicine.deleteMany({ where: { id: createdBulkMedId } });
   }
   if (createdBatchId) {
     await prisma.stockMovement.deleteMany({ where: { batchId: createdBatchId } });
@@ -198,6 +208,71 @@ describe('PharmaCare API integration', () => {
 
     const batchesAfter = await agent.get(`/api/inventory/batches?medicineId=${createdMedId}`);
     expect(batchesAfter.body.data[0].quantity).toBe(30);
+
+    // Return 1 strip (10 base units) and approve as resellable
+    const retRes = await agent.post('/api/returns').send({
+      saleId: createdSaleId,
+      reason: 'Unused pack',
+      refundMode: 'cash',
+      items: [
+        {
+          itemIndex: 0,
+          medicineId: createdMedId,
+          name: testMedName,
+          baseQty: 10,
+          condition: 'resellable',
+        },
+      ],
+    });
+    expect(retRes.status).toBe(201);
+    createdReturnId = retRes.body.id;
+
+    const appRetRes = await agent.post(`/api/returns/${createdReturnId}/approve`).send({
+      inspected: ['resellable'],
+      note: 'Seal intact',
+    });
+    expect(appRetRes.status).toBe(200);
+    expect(appRetRes.body.status).toBe('approved');
+
+    const batchesRestocked = await agent.get(`/api/inventory/batches?medicineId=${createdMedId}`);
+    expect(batchesRestocked.body.data[0].quantity).toBe(40);
+
+    // Bulk import with opening stock
+    const bulkRes = await agent.post('/api/medicines/bulk').send({
+      items: [
+        {
+          name: `BulkMed-${suffix}`,
+          genericName: 'Cetirizine 10mg',
+          manufacturer: 'Test Labs',
+          category: 'Antiallergic',
+          form: 'Tablet',
+          hsn: '30049099',
+          barcode: `890${Date.now().toString().slice(-10)}`,
+          mrp: 20,
+          gstRate: 12,
+          unitsPerStrip: 10,
+          stripsPerBox: 10,
+          schedule: 'OTC',
+          reorderLevel: 50,
+          active: true,
+          openingStrips: 5,
+          batchNo: `OP-${suffix}`,
+          expiryDate: futureDate(365),
+          purchasePrice: 14,
+        },
+      ],
+    });
+    expect(bulkRes.status).toBe(201);
+    expect(bulkRes.body.imported).toBe(1);
+    expect(bulkRes.body.batchesAdded).toBe(1);
+
+    const bulkSearch = await agent.get(`/api/medicines?search=BulkMed-${suffix}`);
+    expect(bulkSearch.body.data.length).toBe(1);
+    createdBulkMedId = bulkSearch.body.data[0].id;
+
+    const bulkBatches = await agent.get(`/api/inventory/batches?medicineId=${createdBulkMedId}`);
+    expect(bulkBatches.body.data.length).toBe(1);
+    expect(bulkBatches.body.data[0].quantity).toBe(50);
   });
 
   it('enforces strict RBAC for cashier role across routes and bootstrap', async () => {

@@ -25,11 +25,11 @@ const cartLineSchema = z.object({
 const cartSchema = z.object({
   id: z.string().min(1),
   lines: z.array(cartLineSchema).min(1, 'Cart is empty'),
-  customerId: z.string().optional(),
+  customerId: z.string().nullish(),
   customerName: z.string().default(''),
-  customerPhone: z.string().optional().default(''),
-  doctorName: z.string().optional().default(''),
-  prescriptionId: z.string().optional(),
+  customerPhone: z.string().nullish().default(''),
+  doctorName: z.string().nullish().default(''),
+  prescriptionId: z.string().nullish(),
   billDiscountType: z.enum(['pct', 'flat']).default('pct'),
   billDiscountValue: z.coerce.number().min(0).default(0),
 });
@@ -120,7 +120,18 @@ router.post(
         receivedAt: b.receivedAt.toISOString(),
       }));
 
-      const t = calcCart(cart, meds, batches, settingsLike);
+      const t = calcCart(
+        {
+          ...cart,
+          customerId: cart.customerId ?? undefined,
+          customerPhone: cart.customerPhone ?? undefined,
+          doctorName: cart.doctorName ?? undefined,
+          prescriptionId: cart.prescriptionId ?? undefined,
+        },
+        meds,
+        batches,
+        settingsLike,
+      );
       const firstErr = t.lines.find((l) => l.error);
       if (firstErr) {
         throw badRequest(`${firstErr.medicine?.name ?? 'Item'}: ${firstErr.error}`);

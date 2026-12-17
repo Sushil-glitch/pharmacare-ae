@@ -14,7 +14,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-type ImportItem = Omit<Medicine, 'id' | 'createdAt'>;
+type ImportItem = Omit<Medicine, 'id' | 'createdAt'> & {
+  openingStrips?: number;
+  batchNo?: string;
+  expiryDate?: string;
+  purchasePrice?: number;
+};
 
 interface ParsedRow {
   rowNum: number;
@@ -59,6 +64,14 @@ function buildRow(raw: Record<string, unknown>, idx: number, defaultGst: GstRate
   const schedule = VALID_SCHEDULES.includes(schedRaw as Schedule) ? (schedRaw as Schedule) : 'OTC';
   const reorderLevel = Math.max(0, Math.round(Number(getField(raw, ['reorderlevel', 'reorder', 'minstock'])) || 50));
   const rack = getField(raw, ['rack', 'location', 'shelf']) || undefined;
+  const openingStrips = Math.max(
+    0,
+    Math.round(Number(getField(raw, ['openingstrips', 'openingstock', 'stock', 'qty', 'quantity']).replace(/[^0-9.]/g, '')) || 0),
+  );
+  const batchNo = getField(raw, ['batchno', 'batch']) || undefined;
+  const expiryDate = getField(raw, ['expirydate', 'expiry', 'exp']) || undefined;
+  const purchasePriceRaw = Number(getField(raw, ['purchaseprice', 'cost', 'ptr']).replace(/[^0-9.]/g, ''));
+  const purchasePrice = Number.isFinite(purchasePriceRaw) && purchasePriceRaw > 0 ? purchasePriceRaw : undefined;
 
   let error: string | undefined;
   if (!name || name.length < 2) error = 'Missing medicine name';
@@ -82,6 +95,10 @@ function buildRow(raw: Record<string, unknown>, idx: number, defaultGst: GstRate
       reorderLevel,
       rack,
       active: true,
+      openingStrips,
+      batchNo,
+      expiryDate,
+      purchasePrice,
     },
     error,
   };
@@ -146,6 +163,7 @@ async function parsePdfFile(file: File, defaultGst: GstRate): Promise<ParsedRow[
 }
 
 function downloadTemplate() {
+  const nextYear = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
   const sample = [
     {
       name: 'Dolo 650mg',
@@ -162,6 +180,10 @@ function downloadTemplate() {
       schedule: 'OTC',
       reorderLevel: 100,
       rack: 'A-1',
+      openingStrips: 20,
+      batchNo: 'DL-2501',
+      expiryDate: nextYear,
+      purchasePrice: 21,
     },
   ];
   const ws = XLSX.utils.json_to_sheet(sample);
@@ -208,8 +230,12 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
     setImporting(true);
     try {
       const res = await medicineService.bulkImport(validRows.map((r) => r.item));
+      const parts = [
+        res.imported ? `${res.imported} medicine(s)` : '',
+        res.batchesAdded ? `${res.batchesAdded} opening batch(es)` : '',
+      ].filter(Boolean);
       toast.success(
-        `Imported ${res.imported} medicine${res.imported === 1 ? '' : 's'}`,
+        parts.length ? `Imported ${parts.join(' and ')}` : 'Import complete',
         res.skipped ? `${res.skipped} duplicate(s) skipped` : undefined,
       );
       setRows([]);
@@ -314,6 +340,7 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
                   <th className="px-2.5 py-2">Generic</th>
                   <th className="px-2.5 py-2">Form</th>
                   <th className="px-2.5 py-2 text-right">MRP</th>
+                  <th className="px-2.5 py-2 text-right">Opening</th>
                   <th className="px-2.5 py-2">Schedule</th>
                   <th className="px-2.5 py-2">Status</th>
                 </tr>
@@ -326,6 +353,7 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
                     <td className="px-2.5 py-1.5 text-slate-600">{r.item.genericName || '—'}</td>
                     <td className="px-2.5 py-1.5 text-slate-600">{r.item.form}</td>
                     <td className="px-2.5 py-1.5 text-right tabular-nums">₹{r.item.mrp.toFixed(2)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{r.item.openingStrips ? `${r.item.openingStrips} st` : '0'}</td>
                     <td className="px-2.5 py-1.5">{r.item.schedule}</td>
                     <td className="px-2.5 py-1.5">
                       {r.error ? <Badge tone="danger">{r.error}</Badge> : <Badge tone="success">Ready</Badge>}

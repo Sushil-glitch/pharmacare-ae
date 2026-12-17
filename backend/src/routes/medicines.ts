@@ -7,6 +7,7 @@ import { writeAudit } from '../utils/audit.js';
 import { asyncHandler, conflict, notFound } from '../utils/errors.js';
 import { serialize } from '../utils/format.js';
 import { dateRangeFilter, listQuerySchema, parseSort } from '../utils/query.js';
+import { today } from '../utils/format.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -114,55 +115,145 @@ router.post(
   }),
 );
 
+const bulkMedicineSchema = medicineSchema.extend({
+  openingStrips: z.coerce.number().int().min(0).default(0),
+  batchNo: z.string().trim().optional(),
+  expiryDate: z.string().trim().optional(),
+  purchasePrice: z.coerce.number().min(0).optional(),
+});
+
 router.post(
   '/bulk',
   requirePerm('medicines'),
   asyncHandler(async (req, res) => {
     const { items } = z
       .object({
-        items: z.array(medicineSchema).min(1, 'Provide at least one medicine').max(1000, 'Maximum 1000 medicines per import'),
+        items: z
+          .array(bulkMedicineSchema)
+          .min(1, 'Provide at least one medicine')
+          .max(1000, 'Maximum 1000 medicines per import'),
       })
       .parse(req.body);
 
     const existing = await prisma.medicine.findMany({
-      select: { name: true, barcode: true },
+      select: { id: true, name: true, barcode: true, unitsPerStrip: true, mrp: true },
     });
-    const seenNames = new Set(existing.map((m) => m.name.toLowerCase()));
-    const seenBarcodes = new Set(existing.map((m) => m.barcode));
+    const byName = new Map(existing.map((m) => [m.name.toLowerCase(), m]));
+    const byBarcode = new Map(existing.map((m) => [m.barcode, m]));
 
-    const toCreate: Array<z.infer<typeof medicineSchema> & { rack: string | null }> = [];
+    const defaultExpiry = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+    const currentToday = today();
+
+    let imported = 0;
+    let batchesAdded = 0;
     const skipped: { index: number; name: string; reason: string }[] = [];
 
-    items.forEach((it, idx) => {
-      const nameKey = it.name.toLowerCase();
-      if (seenNames.has(nameKey)) {
-        skipped.push({ index: idx, name: it.name, reason: 'Duplicate medicine name' });
-        return;
-      }
-      if (seenBarcodes.has(it.barcode)) {
-        skipped.push({ index: idx, name: it.name, reason: 'Duplicate barcode' });
-        return;
-      }
-      seenNames.add(nameKey);
-      seenBarcodes.add(it.barcode);
-      toCreate.push({ ...it, rack: it.rack || null });
-    });
+    await prisma.$transaction(async (tx) => {
+      for (let idx = 0; idx < items.length; idx++) {
+        const it = items[idx];
+        const { openingStrips, batchNo, expiryDate, purchasePrice, ...medData } = it;
+        const nameKey = medData.name.toLowerCase();
+        const existingMed = byName.get(nameKey) ?? byBarcode.get(medData.barcode);
 
-    if (toCreate.length > 0) {
-      await prisma.$transaction(async (tx) => {
-        await tx.medicine.createMany({ data: toCreate, skipDuplicates: true });
+        if (existingMed && openingStrips <= 0) {
+          skipped.push({
+            index: idx,
+            name: medData.name,
+            reason: byName.has(nameKey) ? 'Duplicate medicine name' : 'Duplicate barcode',
+          });
+          continue;
+        }
+
+        let medId: string;
+        let unitsPerStrip: number;
+        let mrpNum: number;
+
+        if (existingMed) {
+          medId = existingMed.id;
+          unitsPerStrip = existingMed.unitsPerStrip;
+          mrpNum = Number(existingMed.mrp);
+        } else {
+          const created = await tx.medicine.create({
+            data: { ...medData, rack: medData.rack || null },
+          });
+          medId = created.id;
+          unitsPerStrip = created.unitsPerStrip;
+          mrpNum = Number(created.mrp);
+          byName.set(nameKey, { id: created.id, name: created.name, barcode: created.barcode, unitsPerStrip, mrp: created.mrp });
+          byBarcode.set(created.barcode, { id: created.id, name: created.name, barcode: created.barcode, unitsPerStrip, mrp: created.mrp });
+          imported += 1;
+        }
+
+        if (openingStrips > 0) {
+          const baseQty = openingStrips * unitsPerStrip;
+          const bNo = batchNo?.trim() || `OP-${String(idx + 1).padStart(3, '0')}`;
+          const exp = expiryDate && expiryDate > currentToday ? expiryDate : defaultExpiry;
+          const pPrice = purchasePrice && purchasePrice > 0 ? purchasePrice : Math.round(mrpNum * 0.7 * 100) / 100;
+
+          const existingBatch = await tx.batch.findFirst({
+            where: { medicineId: medId, batchNo: bNo, status: 'active' },
+          });
+
+          if (existingBatch) {
+            const updatedBatch = await tx.batch.update({
+              where: { id: existingBatch.id },
+              data: { quantity: { increment: baseQty } },
+            });
+            await tx.stockMovement.create({
+              data: {
+                medicineId: medId,
+                batchId: updatedBatch.id,
+                type: 'opening',
+                qty: baseQty,
+                balance: updatedBatch.quantity,
+                ref: 'BULK-IMPORT',
+                by: req.user!.name,
+              },
+            });
+          } else {
+            const createdBatch = await tx.batch.create({
+              data: {
+                medicineId: medId,
+                batchNo: bNo,
+                mfgDate: currentToday,
+                expiryDate: exp,
+                purchasePrice: pPrice,
+                mrp: mrpNum,
+                sellingPrice: mrpNum,
+                quantity: baseQty,
+                status: 'active',
+              },
+            });
+            await tx.stockMovement.create({
+              data: {
+                medicineId: medId,
+                batchId: createdBatch.id,
+                type: 'opening',
+                qty: baseQty,
+                balance: createdBatch.quantity,
+                ref: 'BULK-IMPORT',
+                by: req.user!.name,
+              },
+            });
+          }
+          batchesAdded += 1;
+        }
+      }
+
+      if (imported > 0 || batchesAdded > 0) {
         await writeAudit(
           tx,
           req.user!,
           'create',
           'Medicine',
-          `Bulk imported ${toCreate.length} medicine(s)${skipped.length ? ` (${skipped.length} skipped)` : ''}`,
+          `Bulk imported ${imported} medicine(s) and ${batchesAdded} opening batch(es)${skipped.length ? ` (${skipped.length} skipped)` : ''}`,
         );
-      });
-    }
+      }
+    });
 
     res.status(201).json({
-      imported: toCreate.length,
+      imported,
+      batchesAdded,
       skipped: skipped.length,
       errors: skipped,
     });

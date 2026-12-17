@@ -14,7 +14,10 @@ router.use(requireAuth);
 
 const rxSchema = z.object({
   patientName: z.string().trim().min(1, 'Patient name is required'),
-  patientAge: z.coerce.number().int().min(0).max(150).optional().nullable(),
+  patientAge: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+    z.number().int().min(0).max(150).nullable(),
+  ),
   patientPhone: z.string().trim().optional().nullable(),
   doctorName: z.string().trim().min(1, 'Doctor name is required'),
   doctorRegNo: z.string().trim().min(1, 'Doctor registration number is required'),
