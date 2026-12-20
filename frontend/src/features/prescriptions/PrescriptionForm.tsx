@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FileImage, Upload, X } from 'lucide-react';
 import type { Prescription } from '@/types';
-import { Alert, Button, Field, Input, Modal, Textarea } from '@/components/ui';
+import { Button, Field, Input, Modal, Textarea } from '@/components/ui';
 import { prescriptionService, rxImageStore } from '@/services';
 import { errorMessage } from '@/services/client';
 import { toast } from '@/store/ui';
@@ -31,7 +31,13 @@ export function PrescriptionForm({ open, onClose, rx, defaults, onSaved }: { ope
   useEffect(() => {
     if (!open) return;
     reset({ patientName: rx?.patientName ?? defaults?.patientName ?? '', patientAge: rx?.patientAge, patientPhone: rx?.patientPhone ?? defaults?.patientPhone ?? '', doctorName: rx?.doctorName ?? defaults?.doctorName ?? '', doctorRegNo: rx?.doctorRegNo ?? '', clinic: rx?.clinic ?? '', issuedOn: rx?.issuedOn ?? today(), notes: rx?.notes ?? '' });
-    setFile(rx ? (rxImageStore.get(rx.id) ? { name: rx.fileName ?? 'prescription', url: rxImageStore.get(rx.id)! } : null) : null);
+    setFile(
+      rx
+        ? (rx.fileUrl ?? rxImageStore.get(rx.id))
+          ? { name: rx.fileName ?? 'prescription', url: (rx.fileUrl ?? rxImageStore.get(rx.id))! }
+          : null
+        : null,
+    );
     setFileErr('');
   }, [open, rx, reset, defaults?.patientName, defaults?.patientPhone, defaults?.doctorName]);
 
@@ -47,9 +53,16 @@ export function PrescriptionForm({ open, onClose, rx, defaults, onSaved }: { ope
 
   const save = (verify: boolean) =>
     handleSubmit(async (v) => {
-      if (!file && !rx?.fileName) return setFileErr('Upload the prescription image');
+      if (!file && !rx?.fileName) return setFileErr('Upload the prescription image or PDF');
       try {
-        const p = await prescriptionService.save({ ...v, patientAge: Number.isFinite(v.patientAge) ? v.patientAge : undefined, patientPhone: v.patientPhone || undefined, fileName: file?.name ?? rx?.fileName, id: rx?.id });
+        const p = await prescriptionService.save({
+          ...v,
+          patientAge: Number.isFinite(v.patientAge) ? v.patientAge : undefined,
+          patientPhone: v.patientPhone || undefined,
+          fileName: file?.name ?? rx?.fileName,
+          fileUrl: file?.url ?? rx?.fileUrl,
+          id: rx?.id,
+        });
         if (file) rxImageStore.set(p.id, file.url);
         if (verify) await prescriptionService.decide(p.id, 'verified', 'Verified at counter');
         toast.success(verify ? 'Prescription verified' : 'Prescription saved', verify ? p.rxNo : `${p.rxNo} is awaiting pharmacist verification`);
@@ -66,7 +79,7 @@ export function PrescriptionForm({ open, onClose, rx, defaults, onSaved }: { ope
       onClose={onClose}
       size="lg"
       title={rx ? `Edit ${rx.rxNo}` : 'Record prescription'}
-      description="Mock verification — the pharmacist's decision is stored locally."
+      description="Saved prescriptions are visible to pharmacists for verification."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -107,8 +120,7 @@ export function PrescriptionForm({ open, onClose, rx, defaults, onSaved }: { ope
             </label>
           )}
           {fileErr && <div className="mt-1 text-[11px] text-red-600">{fileErr}</div>}
-          {rx?.fileName && !file && <div className="mt-1 text-[11px] text-slate-500">On file: {rx.fileName} (image not stored in demo)</div>}
-          <div className="mt-2"><Alert tone="info">Images stay in memory only and are not saved to browser storage.</Alert></div>
+          {rx?.fileName && !file && <div className="mt-1 text-[11px] text-slate-500">On file: {rx.fileName}</div>}
         </div>
       </div>
     </Modal>

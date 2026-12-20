@@ -8,6 +8,8 @@ import { useAuth } from '@/store/auth';
 import { useDb } from '@/store/db';
 
 export default function App() {
+  const userId = useAuth((s) => s.user?.id);
+
   useEffect(() => {
     // Hydrate session and database state from backend cookie if a session exists
     if (useAuth.getState().user) {
@@ -33,6 +35,25 @@ export default function App() {
     }, 650);
     return () => clearTimeout(t);
   }, []);
+
+  // Keep data synchronized across roles/tabs (focus + periodic background sync)
+  useEffect(() => {
+    if (!userId) return;
+    const sync = () => {
+      if (document.visibilityState === 'visible') {
+        useDb.getState().hydrate().catch(() => {});
+      }
+    };
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    const interval = setInterval(sync, 20000);
+    return () => {
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+      clearInterval(interval);
+    };
+  }, [userId]);
+
   return (
     <>
       <RouterProvider router={router} />

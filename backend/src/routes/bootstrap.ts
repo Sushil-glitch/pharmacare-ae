@@ -26,33 +26,16 @@ router.get(
     const canStaff = has('staff');
     const canAudit = has('audit');
 
-    const [
-      medicines,
-      batches,
-      movements,
-      suppliers,
-      purchases,
-      supplierPayments,
-      supplierReturns,
-      customers,
-      customerPayments,
-      sales,
-      heldBills,
-      prescriptions,
-      returns,
-      expenses,
-      staff,
-      auditLogs,
-      settings,
-      counters,
-      readNotifs,
-    ] = await Promise.all([
+    const [medicines, batches, movements, suppliers, purchases, supplierPayments] = await Promise.all([
       canMed ? prisma.medicine.findMany({ orderBy: { createdAt: 'desc' } }) : [],
       canMed ? prisma.batch.findMany({ orderBy: { expiryDate: 'asc' } }) : [],
       canMed ? prisma.stockMovement.findMany({ orderBy: { at: 'desc' }, take: 500 }) : [],
       canSup ? prisma.supplier.findMany({ orderBy: { createdAt: 'desc' } }) : [],
       canPur ? prisma.purchase.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' } }) : [],
       canPur ? prisma.supplierPayment.findMany({ orderBy: { createdAt: 'desc' } }) : [],
+    ]);
+
+    const [supplierReturns, customers, customerPayments, sales, heldBills, prescriptions] = await Promise.all([
       canSup ? prisma.supplierReturn.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' } }) : [],
       canCust ? prisma.customer.findMany({ orderBy: { createdAt: 'desc' } }) : [],
       canCust ? prisma.customerPayment.findMany({ orderBy: { date: 'desc' } }) : [],
@@ -72,6 +55,9 @@ router.get(
             orderBy: { createdAt: 'desc' },
           })
         : [],
+    ]);
+
+    const [returns, expenses, staff, auditLogs, settings, counters, readNotifs] = await Promise.all([
       canRet ? prisma.saleReturn.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' } }) : [],
       canExp ? prisma.expense.findMany({ orderBy: { date: 'desc' } }) : [],
       canStaff

@@ -437,9 +437,20 @@ describe('PharmaCare API integration', () => {
       doctorName: 'Dr. Rao',
       doctorRegNo: 'KMC-12345',
       issuedOn: futureDate(0),
+      fileName: 'rx-scan.pdf',
+      fileUrl: 'data:application/pdf;base64,JVBERi0xLjQK',
     });
     expect(rxRes.status).toBe(201);
+    expect(rxRes.body.fileName).toBe('rx-scan.pdf');
+    expect(rxRes.body.fileUrl).toBe('data:application/pdf;base64,JVBERi0xLjQK');
     createdRxId = rxRes.body.id;
+
+    // Pharmacist sees the uploaded PDF prescription in bootstrap
+    const pharmBoot = await pharmAgent.get('/api/bootstrap');
+    expect(pharmBoot.status).toBe(200);
+    const syncedRx = pharmBoot.body.prescriptions.find((p: { id: string }) => p.id === createdRxId);
+    expect(syncedRx).toBeDefined();
+    expect(syncedRx.fileUrl).toBe('data:application/pdf;base64,JVBERi0xLjQK');
 
     expect((await cashierAgent.post(`/api/prescriptions/${createdRxId}/decide`).send({ status: 'verified' })).status).toBe(
       403,
@@ -480,5 +491,12 @@ describe('PharmaCare API integration', () => {
     });
     expect(rxSale.status).toBe(201);
     createdRxSaleId = rxSale.body.id;
-  });
+
+    // 6. Admin sees Cashier's sale & Pharmacist's verified Rx in bootstrap
+    const adminBoot = await agent.get('/api/bootstrap');
+    expect(adminBoot.status).toBe(200);
+    expect(adminBoot.body.sales.some((s: { id: string }) => s.id === createdRxSaleId)).toBe(true);
+    const adminRx = adminBoot.body.prescriptions.find((p: { id: string }) => p.id === createdRxId);
+    expect(adminRx?.status).toBe('verified');
+  }, 60000);
 });

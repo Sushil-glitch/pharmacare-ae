@@ -293,6 +293,7 @@ export interface Prescription {
   clinic?: string;
   issuedOn: string;
   fileName?: string;
+  fileUrl?: string;
   notes?: string;
   status: PrescriptionStatus;
   verifiedBy?: string;

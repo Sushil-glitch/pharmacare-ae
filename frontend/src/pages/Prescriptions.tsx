@@ -89,16 +89,33 @@ export default function Prescriptions() {
           </>
         )}
       >
-        {view && (
+        {view && (() => {
+          const fileSrc = view.fileUrl ?? rxImageStore.get(view.id);
+          const isImg = !!fileSrc && (fileSrc.startsWith('data:image') || /\.(png|jpe?g|webp|gif)$/i.test(fileSrc));
+          const isPdf = !!fileSrc && (fileSrc.startsWith('data:application/pdf') || /\.pdf$/i.test(view.fileName ?? fileSrc));
+          return (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-[240px_1fr]">
             <div className="overflow-hidden rounded-md border border-line bg-slate-50">
-              {rxImageStore.get(view.id)?.startsWith('data:image') ? (
-                <a href={rxImageStore.get(view.id)} target="_blank" rel="noreferrer"><img src={rxImageStore.get(view.id)} alt="Prescription" className="h-72 w-full object-contain" /></a>
+              {isImg ? (
+                <a href={fileSrc} target="_blank" rel="noreferrer"><img src={fileSrc} alt="Prescription" className="h-72 w-full object-contain" /></a>
+              ) : isPdf ? (
+                <div className="flex h-72 flex-col items-center justify-center gap-3 px-4 text-center text-xs text-slate-600">
+                  <FileText className="h-8 w-8 text-primary" />
+                  <span className="max-w-full truncate font-medium text-ink">{view.fileName ?? 'prescription.pdf'}</span>
+                  <a
+                    href={fileSrc}
+                    download={view.fileName ?? 'prescription.pdf'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-primary-800"
+                  >
+                    Download / View PDF
+                  </a>
+                </div>
               ) : (
                 <div className="flex h-72 flex-col items-center justify-center gap-2 px-4 text-center text-xs text-slate-500">
                   <ImageOff className="h-6 w-6" />
-                  <span>{view.fileName ?? 'No file'}</span>
-                  <span className="text-[11px] text-slate-400">Images are kept in memory only and aren't available after a refresh.</span>
+                  <span>{view.fileName ?? 'No file attached'}</span>
                 </div>
               )}
             </div>
@@ -134,7 +151,8 @@ export default function Prescriptions() {
               ))}
             </div>
           </div>
-        )}
+          );
+        })()}
       </Drawer>
       <PrescriptionForm open={formOpen} onClose={() => setFormOpen(false)} rx={edit} />
     </div>
