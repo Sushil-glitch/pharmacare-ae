@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Ban, CalendarClock, RotateCcw, ShieldAlert, Truck } from 'lucide-react';
 import type { Batch, SupplierReturn } from '@/types';
 import { useDb } from '@/store/db';
-import { usePageLoad } from '@/hooks';
+import { usePageLoad, usePermissions } from '@/hooks';
 import { Alert, Button, Cell, DataTable, Field, Modal, PageHeader, Panel, Select, StatStrip, Tabs, Textarea, type Column } from '@/components/ui';
 import { BatchStatusBadge, ExpiryBadge } from '@/components/common/status';
 import { inventoryService, supplierService } from '@/services';
@@ -15,6 +15,7 @@ type Tab = 'expired' | 'd30' | 'd60' | 'd90' | 'quarantined';
 
 export default function Expiry() {
   const loading = usePageLoad();
+  const { can } = usePermissions();
   const { batches, medicines, suppliers, supplierReturns } = useDb();
   const medMap = useMemo(() => new Map(medicines.map((m) => [m.id, m])), [medicines]);
   const supMap = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
@@ -94,10 +95,10 @@ export default function Expiry() {
         </div>
         <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
           <span className="mr-auto text-xs text-slate-500">{sel.length ? `${sel.length} selected · ${money(value(selected))}` : 'Select batches to take action'}</span>
-          {tab !== 'quarantined' && <Button size="sm" icon={<ShieldAlert className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={quarantine}>Quarantine</Button>}
-          {tab === 'quarantined' && <Button size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={sel.length !== 1 || busy || selected.some(isExpired)} title="Release a non-expired batch back to sale" onClick={() => run(() => inventoryService.restore(sel[0]), 'Batch released for sale')}>Release</Button>}
-          <Button size="sm" icon={<Truck className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={openReturn}>Return to supplier</Button>
-          {(tab === 'expired' || tab === 'quarantined') && <Button size="sm" variant="danger" icon={<Ban className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={writeOff}>Write off</Button>}
+          {can('inventory.adjust') && tab !== 'quarantined' && <Button size="sm" icon={<ShieldAlert className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={quarantine}>Quarantine</Button>}
+          {can('inventory.adjust') && tab === 'quarantined' && <Button size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={sel.length !== 1 || busy || selected.some(isExpired)} title="Release a non-expired batch back to sale" onClick={() => run(() => inventoryService.restore(sel[0]), 'Batch released for sale')}>Release</Button>}
+          {can('suppliers') && <Button size="sm" icon={<Truck className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={openReturn}>Return to supplier</Button>}
+          {can('inventory.adjust') && (tab === 'expired' || tab === 'quarantined') && <Button size="sm" variant="danger" icon={<Ban className="h-3.5 w-3.5" />} disabled={!sel.length || busy} onClick={writeOff}>Write off</Button>}
         </div>
         <DataTable columns={cols} rows={rows} rowKey={(b) => b.id} loading={loading} selectable selected={sel} onSelect={setSel} defaultSort={{ key: 'exp', dir: 'asc' }} empty={{ title: `No batches in “${tabLabel[tab]}”`, description: 'Nothing needs attention here.', icon: <CalendarClock className="h-5 w-5" /> }} />
       </Panel>

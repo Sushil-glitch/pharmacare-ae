@@ -62,7 +62,7 @@ export default function Prescriptions() {
     <div className="space-y-4">
       <PageHeader
         title="Prescriptions"
-        description="Upload, review and verify prescriptions for scheduled medicines. Verification here is a mock workflow."
+        description="Upload, review and verify prescriptions for Schedule H, H1 and X medicines."
         actions={<Button variant="primary" icon={<Upload className="h-3.5 w-3.5" />} onClick={() => { setEdit(null); setFormOpen(true); }}>Upload prescription</Button>}
       />
       <Panel>

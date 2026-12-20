@@ -12,14 +12,20 @@ const testBarcode = `TEST-BC-${suffix}`;
 const testMedName = `TestMed-${suffix}`;
 
 let createdStaffId = '';
+let createdPharmacistId = '';
 let createdCashierId = '';
 let createdMedId = '';
+let createdRxMedId = '';
+let createdRxId = '';
 let createdBulkMedId = '';
 let createdSupplierId = '';
+let createdCustomerId = '';
 let createdPurchaseId = '';
 let createdBatchId = '';
 let createdSaleId = '';
+let createdRxSaleId = '';
 let createdReturnId = '';
+let createdExpenseId = '';
 
 const futureDate = (days: number) => {
   const d = new Date(Date.now() + days * 86_400_000);
@@ -30,8 +36,19 @@ afterAll(async () => {
   if (createdReturnId) {
     await prisma.saleReturn.deleteMany({ where: { id: createdReturnId } });
   }
+  if (createdRxSaleId) {
+    await prisma.sale.deleteMany({ where: { id: createdRxSaleId } });
+  }
   if (createdSaleId) {
     await prisma.sale.deleteMany({ where: { id: createdSaleId } });
+  }
+  if (createdRxId) {
+    await prisma.prescription.deleteMany({ where: { id: createdRxId } });
+  }
+  if (createdRxMedId) {
+    await prisma.stockMovement.deleteMany({ where: { medicineId: createdRxMedId } });
+    await prisma.batch.deleteMany({ where: { medicineId: createdRxMedId } });
+    await prisma.medicine.deleteMany({ where: { id: createdRxMedId } });
   }
   if (createdBulkMedId) {
     await prisma.stockMovement.deleteMany({ where: { medicineId: createdBulkMedId } });
@@ -49,12 +66,22 @@ afterAll(async () => {
   if (createdSupplierId) {
     await prisma.supplier.deleteMany({ where: { id: createdSupplierId } });
   }
+  if (createdCustomerId) {
+    await prisma.customerPayment.deleteMany({ where: { customerId: createdCustomerId } });
+    await prisma.customer.deleteMany({ where: { id: createdCustomerId } });
+  }
   if (createdMedId) {
     await prisma.medicine.deleteMany({ where: { id: createdMedId } });
+  }
+  if (createdExpenseId) {
+    await prisma.expense.deleteMany({ where: { id: createdExpenseId } });
   }
   if (createdStaffId) {
     await prisma.auditLog.deleteMany({ where: { entityId: createdStaffId } });
     await prisma.staff.deleteMany({ where: { id: createdStaffId } });
+  }
+  if (createdPharmacistId) {
+    await prisma.staff.deleteMany({ where: { id: createdPharmacistId } });
   }
   if (createdCashierId) {
     await prisma.staff.deleteMany({ where: { id: createdCashierId } });
@@ -312,5 +339,146 @@ describe('PharmaCare API integration', () => {
     expect(boot.body.expenses).toEqual([]);
     expect(boot.body.purchases).toEqual([]);
     expect(boot.body.suppliers).toEqual([]);
+  });
+
+  it('enforces full 3-role workflow: Admin setup -> Pharmacist Rx & Stock -> Cashier POS & Return', async () => {
+    const bcrypt = await import('bcrypt');
+    const pharmHash = await bcrypt.default.hash('PharmTest@123', 10);
+    const pharmacist = await prisma.staff.create({
+      data: {
+        name: 'Test Pharmacist',
+        email: `test-pharm-${suffix}@pharmacare.test`,
+        phone: '9999999997',
+        role: 'pharmacist',
+        passwordHash: pharmHash,
+        active: true,
+        joinedOn: '2026-01-01',
+      },
+    });
+    createdPharmacistId = pharmacist.id;
+
+    // 1. Admin creates an expense and checks audit logs
+    const expRes = await agent.post('/api/expenses').send({
+      category: 'Utilities',
+      description: `Electricity ${suffix}`,
+      amount: 1200,
+      mode: 'upi',
+      paidTo: 'BESCOM',
+      date: futureDate(0),
+    });
+    expect(expRes.status).toBe(201);
+    createdExpenseId = expRes.body.id;
+
+    const auditRes = await agent.get('/api/audit');
+    expect(auditRes.status).toBe(200);
+
+    // 2. Pharmacist logs in, verifies RBAC blocks admin-only routes, and creates Schedule H medicine + opening stock
+    const pharmAgent = request.agent(app);
+    expect(
+      (await pharmAgent.post('/api/auth/login').send({ email: pharmacist.email, password: 'PharmTest@123' })).status,
+    ).toBe(200);
+
+    expect((await pharmAgent.get('/api/staff')).status).toBe(403);
+    expect((await pharmAgent.get('/api/audit')).status).toBe(403);
+    expect((await pharmAgent.get('/api/expenses')).status).toBe(403);
+    expect((await pharmAgent.put('/api/settings').send({ section: 'Tax', patch: {} })).status).toBe(403);
+
+    const rxBulkRes = await pharmAgent.post('/api/medicines/bulk').send({
+      items: [
+        {
+          name: `RxMed-${suffix}`,
+          genericName: 'Amoxicillin 500mg',
+          manufacturer: 'Test Labs',
+          category: 'Antibiotic',
+          form: 'Capsule',
+          hsn: '30041090',
+          barcode: `891${Date.now().toString().slice(-10)}`,
+          mrp: 100,
+          gstRate: 12,
+          unitsPerStrip: 10,
+          stripsPerBox: 10,
+          schedule: 'H',
+          reorderLevel: 20,
+          active: true,
+          openingStrips: 10,
+          batchNo: `RXB-${suffix}`,
+          expiryDate: futureDate(300),
+          purchasePrice: 70,
+        },
+      ],
+    });
+    expect(rxBulkRes.status).toBe(201);
+
+    const rxMedSearch = await pharmAgent.get(`/api/medicines?search=RxMed-${suffix}`);
+    createdRxMedId = rxMedSearch.body.data[0].id;
+
+    // 3. Cashier creates customer & uploads prescription, cannot verify it (403)
+    const cashierAgent = request.agent(app);
+    expect(
+      (
+        await cashierAgent.post('/api/auth/login').send({
+          email: `test-cashier-${suffix}@pharmacare.test`,
+          password: 'CashierTest@123',
+        })
+      ).status,
+    ).toBe(200);
+
+    const custRes = await cashierAgent.post('/api/customers').send({
+      name: `Patient ${suffix}`,
+      phone: `98${String(Date.now()).slice(-8)}`,
+      creditLimit: 500,
+    });
+    expect(custRes.status).toBe(201);
+    createdCustomerId = custRes.body.id;
+
+    const rxRes = await cashierAgent.post('/api/prescriptions').send({
+      patientName: `Patient ${suffix}`,
+      patientAge: '',
+      doctorName: 'Dr. Rao',
+      doctorRegNo: 'KMC-12345',
+      issuedOn: futureDate(0),
+    });
+    expect(rxRes.status).toBe(201);
+    createdRxId = rxRes.body.id;
+
+    expect((await cashierAgent.post(`/api/prescriptions/${createdRxId}/decide`).send({ status: 'verified' })).status).toBe(
+      403,
+    );
+
+    // 4. Cashier cannot sell Schedule H without verified prescription
+    const blockedSale = await cashierAgent.post('/api/sales').send({
+      cart: {
+        id: `cart-rx-block-${suffix}`,
+        lines: [{ key: 'l1', medicineId: createdRxMedId, unit: 'strip', qty: 1, batchId: null, discountPct: 0 }],
+        customerId: createdCustomerId,
+        customerName: `Patient ${suffix}`,
+        prescriptionId: createdRxId,
+        billDiscountType: 'pct',
+        billDiscountValue: 0,
+      },
+      payments: [{ mode: 'cash', amount: 100 }],
+    });
+    expect(blockedSale.status).toBe(400);
+
+    // 5. Pharmacist verifies prescription -> Cashier completes Schedule H sale
+    expect(
+      (await pharmAgent.post(`/api/prescriptions/${createdRxId}/decide`).send({ status: 'verified', remarks: 'Valid Rx' }))
+        .status,
+    ).toBe(200);
+
+    const rxSale = await cashierAgent.post('/api/sales').send({
+      cart: {
+        id: `cart-rx-ok-${suffix}`,
+        lines: [{ key: 'l1', medicineId: createdRxMedId, unit: 'strip', qty: 1, batchId: null, discountPct: 0 }],
+        customerId: createdCustomerId,
+        customerName: `Patient ${suffix}`,
+        prescriptionId: createdRxId,
+        billDiscountType: 'pct',
+        billDiscountValue: 0,
+      },
+      payments: [{ mode: 'cash', amount: 100 }],
+    });
+    expect(rxSale.status).toBe(201);
+    createdRxSaleId = rxSale.body.id;
   });
 });

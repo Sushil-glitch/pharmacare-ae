@@ -151,16 +151,15 @@ function DataPanel() {
   const resetCart = useCart((s) => s.reset);
   return (
     <div>
-      <Row title="Storage" desc="Only non-sensitive demo data is kept in this browser's localStorage. Prescription images and passwords are never stored.">
-        <Alert tone="info">When the backend is connected (set <code>VITE_USE_MOCK_API=false</code>), data will come from the API instead.</Alert>
+      <Row title="Database & sync" desc="All medicines, stock batches, sales, prescriptions, and settings are persisted in Neon PostgreSQL via the PharmaCare API.">
+        <Alert tone="info">Connected to the live backend API with cookie-based session authentication.</Alert>
       </Row>
-      <Row title="Reset demo data" desc="Restore the original sample pharmacy. All local changes will be lost.">
-        <Button variant="danger" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={async () => {
-          if (!(await confirmDialog({ title: 'Reset all demo data?', message: 'Sales, purchases, stock and settings will return to the initial sample state.', confirmLabel: 'Reset data', tone: 'danger' }))) return;
+      <Row title="Sync from server" desc="Reload all collections from the server and clear any unsaved local cart.">
+        <Button icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={async () => {
           await settingsService.reset();
           resetCart();
-          toast.success('Demo data reset');
-        }}>Reset demo data</Button>
+          toast.success('Synced with server');
+        }}>Refresh data</Button>
       </Row>
     </div>
   );

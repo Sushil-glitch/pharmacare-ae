@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Download, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react';
 import type { Expense } from '@/types';
 import { useDb } from '@/store/db';
-import { usePageLoad } from '@/hooks';
+import { usePageLoad, usePermissions } from '@/hooks';
 import { Badge, Button, Cell, DataTable, Field, Input, Modal, PageHeader, Panel, SearchInput, Select, Toolbar, type Column } from '@/components/ui';
 import { DateRange, rangePreset, type Range } from '@/components/common/DateRange';
 import { SERIES } from '@/components/common/chart';
@@ -86,6 +86,7 @@ function CategoriesModal({ open, onClose }: { open: boolean; onClose: () => void
 
 export default function Expenses() {
   const loading = usePageLoad();
+  const { can } = usePermissions();
   const expenses = useDb((s) => s.expenses);
   const cats = useDb((s) => s.settings.expenseCategories);
   const [q, setQ] = useState('');
@@ -130,7 +131,7 @@ export default function Expenses() {
         description="Operating costs by category. Included in the net profit view in Reports."
         actions={
           <>
-            <Button icon={<Tags className="h-3.5 w-3.5" />} onClick={() => setCatOpen(true)}>Categories</Button>
+            {can('settings') && <Button icon={<Tags className="h-3.5 w-3.5" />} onClick={() => setCatOpen(true)}>Categories</Button>}
             <Button icon={<Download className="h-3.5 w-3.5" />} onClick={() => downloadCSV('expenses', rows.map((e) => ({ Date: e.date, Category: e.category, Description: e.description, PaidTo: e.paidTo, Mode: e.mode, Reference: e.reference ?? '', Amount: e.amount })))}>Export</Button>
             <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => { setEdit(null); setFormOpen(true); }}>Record expense</Button>
           </>
