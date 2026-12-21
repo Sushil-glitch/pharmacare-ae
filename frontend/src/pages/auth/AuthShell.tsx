@@ -15,7 +15,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           <div className="mt-5">{children}</div>
         </div>
         {footer && <div className="mt-4">{footer}</div>}
-        <p className="mt-6 text-center text-[11px] text-slate-400">© {new Date().getFullYear()} PharmaCare · Frontend demo with mock authentication</p>
+        <p className="mt-6 text-center text-[11px] text-slate-400">© {new Date().getFullYear()} PharmaCare · Pharmacy Management Console</p>
       </motion.div>
     </div>
   );
