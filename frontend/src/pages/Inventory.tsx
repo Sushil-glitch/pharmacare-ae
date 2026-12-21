@@ -179,7 +179,7 @@ export default function Inventory() {
             </>
           )}
           {tab === 'movements' && (
-            <Select className="w-44" value={mvType} onChange={(e) => setMvType(e.target.value)} aria-label="Type"><option value="">All movements</option>{['purchase', 'sale', 'sale_return', 'adjustment', 'quarantine', 'supplier_return', 'write_off'].map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select>
+            <Select className="w-44" value={mvType} onChange={(e) => setMvType(e.target.value)} aria-label="Type"><option value="">All movements</option>{['opening', 'purchase', 'sale', 'sale_return', 'adjustment', 'quarantine', 'supplier_return', 'write_off'].map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select>
           )}
         </Toolbar>
         {tab === 'batches' && <DataTable columns={bCols} rows={batchRows} rowKey={(b) => b.id} loading={loading} defaultSort={{ key: 'exp', dir: 'asc' }} />}

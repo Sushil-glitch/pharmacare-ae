@@ -44,6 +44,21 @@ function getField(obj: Record<string, unknown>, aliases: string[]): string {
   return '';
 }
 
+function normalizeDate(raw: string): string | undefined {
+  const s = raw.trim();
+  if (!s) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}$/.test(s)) return `${s}-28`;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  const my = s.match(/^(\d{1,2})[\/\-](\d{2,4})$/);
+  if (my) {
+    const yr = my[2].length === 2 ? `20${my[2]}` : my[2];
+    return `${yr}-${my[1].padStart(2, '0')}-28`;
+  }
+  return undefined;
+}
+
 function buildRow(raw: Record<string, unknown>, idx: number, defaultGst: GstRate): ParsedRow {
   const name = getField(raw, ['name', 'brandname', 'medicinename', 'medicine', 'item', 'product']);
   const genericName = getField(raw, ['genericname', 'generic', 'composition', 'salt']) || name;
@@ -64,12 +79,11 @@ function buildRow(raw: Record<string, unknown>, idx: number, defaultGst: GstRate
   const schedule = VALID_SCHEDULES.includes(schedRaw as Schedule) ? (schedRaw as Schedule) : 'OTC';
   const reorderLevel = Math.max(0, Math.round(Number(getField(raw, ['reorderlevel', 'reorder', 'minstock'])) || 50));
   const rack = getField(raw, ['rack', 'location', 'shelf']) || undefined;
-  const openingStrips = Math.max(
-    0,
-    Math.round(Number(getField(raw, ['openingstrips', 'openingstock', 'stock', 'qty', 'quantity']).replace(/[^0-9.]/g, '')) || 0),
-  );
+  const rawQtyField = getField(raw, ['openingstrips', 'openingstock', 'stock', 'qty', 'quantity']);
+  const parsedQty = Number(rawQtyField.replace(/[^0-9.]/g, ''));
+  const openingStrips = rawQtyField !== '' && Number.isFinite(parsedQty) ? Math.max(0, Math.round(parsedQty)) : undefined;
   const batchNo = getField(raw, ['batchno', 'batch']) || undefined;
-  const expiryDate = getField(raw, ['expirydate', 'expiry', 'exp']) || undefined;
+  const expiryDate = normalizeDate(getField(raw, ['expirydate', 'expiry', 'exp']));
   const purchasePriceRaw = Number(getField(raw, ['purchaseprice', 'cost', 'ptr']).replace(/[^0-9.]/g, ''));
   const purchasePrice = Number.isFinite(purchasePriceRaw) && purchasePriceRaw > 0 ? purchasePriceRaw : undefined;
 
@@ -141,14 +155,16 @@ async function parsePdfFile(file: File, defaultGst: GstRate): Promise<ParsedRow[
 
   if (lines.length === 0) return [];
   const splitLine = (l: string) =>
-    l.includes('\t') ? l.split('\t').map((s) => s.trim()) : l.split(/\s{2,}|,|;/).map((s) => s.trim());
+    l.includes('\t') ? l.split('\t').map((s) => s.trim()) : l.split(/\s{2,}|[|,;]/).map((s) => s.trim());
 
-  const firstCells = splitLine(lines[0]);
-  const hasHeader = firstCells.some((c) => ['name', 'brandname', 'medicine', 'mrp', 'generic'].includes(normalizeKey(c)));
+  const headerIdx = lines.slice(0, 10).findIndex((l) =>
+    splitLine(l).some((c) => ['name', 'brandname', 'medicinename', 'medicine', 'mrp', 'generic', 'genericname'].includes(normalizeKey(c))),
+  );
+  const hasHeader = headerIdx >= 0;
   const headers = hasHeader
-    ? firstCells
-    : ['name', 'genericName', 'manufacturer', 'category', 'form', 'mrp', 'gstRate', 'schedule'];
-  const dataLines = hasHeader ? lines.slice(1) : lines;
+    ? splitLine(lines[headerIdx])
+    : ['name', 'genericName', 'manufacturer', 'category', 'form', 'mrp', 'gstRate', 'schedule', 'openingStrips'];
+  const dataLines = hasHeader ? lines.slice(headerIdx + 1) : lines;
 
   return dataLines
     .map(splitLine)
@@ -197,6 +213,7 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<ParsedRow[]>([]);
+  const [defaultOpening, setDefaultOpening] = useState(10);
   const [parsing, setParsing] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -229,7 +246,11 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
     if (validRows.length === 0) return;
     setImporting(true);
     try {
-      const res = await medicineService.bulkImport(validRows.map((r) => r.item));
+      const payload = validRows.map((r) => ({
+        ...r.item,
+        openingStrips: r.item.openingStrips ?? defaultOpening,
+      }));
+      const res = await medicineService.bulkImport(payload);
       const parts = [
         res.imported ? `${res.imported} medicine(s)` : '',
         res.batchesAdded ? `${res.batchesAdded} opening batch(es)` : '',
@@ -312,12 +333,23 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
         </div>
 
         {fileName && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-white px-3 py-2 text-xs">
             <div className="flex items-center gap-1.5 font-medium text-ink">
               <FileText className="h-3.5 w-3.5 text-slate-400" />
               <span>{fileName}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5 text-slate-600">
+                <span>Default opening stock (strips):</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={10000}
+                  value={defaultOpening}
+                  onChange={(e) => setDefaultOpening(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                  className="h-7 w-16 rounded border border-line px-2 text-right tabular-nums text-ink"
+                />
+              </label>
               <Badge tone="success">{validRows.length} valid</Badge>
               {invalidRows.length > 0 && <Badge tone="danger">{invalidRows.length} invalid</Badge>}
             </div>
@@ -353,7 +385,7 @@ export function BulkImportModal({ open, onClose }: { open: boolean; onClose: () 
                     <td className="px-2.5 py-1.5 text-slate-600">{r.item.genericName || '—'}</td>
                     <td className="px-2.5 py-1.5 text-slate-600">{r.item.form}</td>
                     <td className="px-2.5 py-1.5 text-right tabular-nums">₹{r.item.mrp.toFixed(2)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums">{r.item.openingStrips ? `${r.item.openingStrips} st` : '0'}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{(r.item.openingStrips ?? defaultOpening) > 0 ? `${r.item.openingStrips ?? defaultOpening} st` : '0'}</td>
                     <td className="px-2.5 py-1.5">{r.item.schedule}</td>
                     <td className="px-2.5 py-1.5">
                       {r.error ? <Badge tone="danger">{r.error}</Badge> : <Badge tone="success">Ready</Badge>}
