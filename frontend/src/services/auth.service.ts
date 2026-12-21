@@ -25,8 +25,8 @@ export const authService = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    useAuth.getState().setUser(user);
     await useDb.getState().hydrate();
+    useAuth.getState().setUser(user);
     return user;
   },
   logout: async () => {

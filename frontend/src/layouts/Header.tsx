@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Menu, Plus, Settings, User } from 'lucide-react';
 import { ALL_NAV } from '@/routes/nav';
 import { useAuth } from '@/store/auth';
+import { useCart } from '@/features/pos/cartStore';
 import { useUI } from '@/store/ui';
 import { toast } from '@/store/ui';
 import { useNotifications, usePermissions } from '@/hooks';
@@ -16,6 +18,7 @@ import { useDb } from '@/store/db';
 export function Header() {
   const user = useAuth((s) => s.user)!;
   const setMobile = useUI((s) => s.setMobileNav);
+  const [switching, setSwitching] = useState(false);
   const loc = useLocation();
   const nav = useNavigate();
   const { can } = usePermissions();
@@ -117,15 +120,19 @@ export function Header() {
                   <button
                     key={a.role}
                     type="button"
-                    disabled={user.role === a.role}
+                    disabled={user.role === a.role || switching}
                     onClick={async () => {
+                      setSwitching(true);
                       close();
                       try {
+                        useCart.getState().reset();
                         await authService.login(a.email, a.password);
-                        toast.success(`Switched to ${a.label}`);
                         nav('/app', { replace: true });
+                        toast.success(`Switched to ${a.label}`);
                       } catch (e) {
                         toast.error('Switch failed', errorMessage(e));
+                      } finally {
+                        setSwitching(false);
                       }
                     }}
                     className={cn(
